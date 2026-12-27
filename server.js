@@ -7,10 +7,13 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-// Render сам передаёт нужный порт через process.env.PORT
 const PORT = process.env.PORT || 3000;
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
 
 const MAP_W = 1200;
 const MAP_H = 700;
@@ -66,7 +69,6 @@ function clampPlayer(p) {
 }
 
 io.on('connection', (socket) => {
-  // Сразу отправляем размеры поля зрителям и новым игрокам
   socket.emit('init', {
     id: socket.id,
     mapW: MAP_W,
@@ -114,7 +116,7 @@ io.on('connection', (socket) => {
 });
 
 let lastTime = Date.now();
-const TICK_RATE = 30; // 30 обновлений в секунду
+const TICK_RATE = 30;
 
 setInterval(() => {
   const now = Date.now();
@@ -123,7 +125,6 @@ setInterval(() => {
 
   const list = Object.values(players);
 
-  // Движение игроков и рывок
   for (const p of list) {
     if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
     if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
@@ -159,7 +160,6 @@ setInterval(() => {
     clampPlayer(p);
   }
 
-  // Столкновения кубиков между собой (толкание)
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i];
@@ -187,7 +187,6 @@ setInterval(() => {
     }
   }
 
-  // Подбор монет
   for (let c = coins.length - 1; c >= 0; c--) {
     const coin = coins[c];
     for (const p of list) {
@@ -202,7 +201,6 @@ setInterval(() => {
     }
   }
 
-  // Рассылка состояния всем подключённым
   io.emit('state', {
     players: list.map((p) => ({
       id: p.id,
@@ -218,6 +216,6 @@ setInterval(() => {
   });
 }, 1000 / TICK_RATE);
 
-server.listen(PORT, () => {
-  console.log(`Сервер запущен: http://localhost:${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Сервер запущен на порту ${PORT}`);
 });
