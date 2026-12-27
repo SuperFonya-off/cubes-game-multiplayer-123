@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Кубики Онлайн</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.88);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --field: #1e293b;
+      --grid: rgba(148, 163, 184, 0.12);
+      --accent: #38bdf8;
+    }
+
+    body.light {
+      --bg: #e2e8f0;
+      --panel: rgba(255, 255, 255, 0.92);
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --field: #f8fafc;
+      --grid: rgba(15, 23, 42, 0.08);
+      --accent: #0284c7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #gameWrap {
+      position: relative;
+      width: min(96vw, 1200px);
+      aspect-ratio: 1200 / 700;
+      max-height: 92vh;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      background: var(--field);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud-box {
+      position: absolute;
+      top: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      backdrop-filter: blur(6px);
+    }
+
+    #leftHud {
+      left: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #leaderboard {
+      right: 12px;
+      min-width: 170px;
+    }
+
+    #leaderboard h3 {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .lb-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 120px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    #themeBtn {
+      cursor: pointer;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    #themeBtn:hover {
+      border-color: var(--accent);
+    }
+
+    #controlsHint {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    #joinOverlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.55);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .join-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+      width: 310px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .join-card h1 {
+      font-size: 24px;
+    }
+
+    .join-card p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .join-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    #nameInput {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--field);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+
+    #colorInput {
+      width: 44px;
+      height: 40px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: transparent;
+      cursor: pointer;
+      padding: 2px;
+    }
+
+    #playBtn {
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #playBtn:hover {
+      filter: brightness(1.08);
+    }
+  </style>
+</head>
+<body>
+  <div id="gameWrap">
+    <canvas id="game" width="1200" height="700"></canvas>
+
+    <div id="leftHud" class="hud-box">
+      <div id="onlineText">Онлайн: 0</div>
+      <div id="dashStatus">Рывок: готов</div>
+      <button id="themeBtn" type="button">Тема: Тёмная</button>
+    </div>
+
+    <div id="leaderboard" class="hud-box">
+      <h3>Топ игроков</h3>
+      <div id="lbList"></div>
+    </div>
+
+    <div id="controlsHint">Управление: WASD / ЦФЫВ / Стрелки · Пробел — рывок</div>
+
+    <div id="joinOverlay">
+      <div class="join-card">
+        <h1>Кубики Онлайн</h1>
+        <p>Собирай монеты и толкай друзей!</p>
+        <div class="join-row">
+          <input id="nameInput" type="text" maxlength="16" placeholder="Твой ник" />
+          <input id="colorInput" type="color" value="#38bdf8" title="Цвет кубика" />
+        </div>
+        <button id="playBtn" type="button">ИГРАТЬ</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const joinOverlay = document.getElementById('joinOverlay');
+    const nameInput = document.getElementById('nameInput');
+    const colorInput = document.getElementById('colorInput');
+    const playBtn = document.getElementById('playBtn');
+    const onlineText = document.getElementById('onlineText');
+    const dashStatus = document.getElementById('dashStatus');
+    const lbList = document.getElementById('lbList');
+    const themeBtn = document.getElementById('themeBtn');
+
+    let myId = null;
+    let joined = false;
+    let mapW = 1200;
+    let mapH = 700;
+    let cubeSize = 38;
+    let coinRadius = 11;
+
+    const targetPlayers = {};
+    const renderPlayers = {};
+    let coins = [];
+
+    const keys = { up: false, down: false, left: false, right: false, dash: false };
+
+    const randomStartColors = ['#38bdf8', '#4ade80', '#ff4d6d', '#c084fc', '#fb923c'];
+    colorInput.value = randomStartColors[Math.floor(Math.random() * randomStartColors.length)];
+
+    themeBtn.addEventListener('click', () => {
+      document.body.classList.toggle('light');
+      const isLight = document.body.classList.contains('light');
+      themeBtn.textContent = isLight ? 'Тема: Светлая' : 'Тема: Тёмная';
+    });
+
+    function joinGame() {
+      joined = true;
+      joinOverlay.style.display = 'none';
+      socket.emit('join', {
+        name: nameInput.value,
+        color: colorInput.value
+      });
+    }
+
+    playBtn.addEventListener('click', joinGame);
+    nameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') joinGame();
+    });
+
+    socket.on('init', (cfg) => {
+      myId = cfg.id;
+      mapW = cfg.mapW;
+      mapH = cfg.mapH;
+      cubeSize = cfg.cubeSize;
+      coinRadius = cfg.coinRadius;
+      canvas.width = mapW;
+      canvas.height = mapH;
+    });
+
+    socket.on('state', (snapshot) => {
+      coins = snapshot.coins || [];
+
+      const activeIds = new Set();
+      for (const p of snapshot.players) {
+        activeIds.add(p.id);
+        targetPlayers[p.id] = p;
+        if (!renderPlayers[p.id]) {
+          renderPlayers[p.id] = { x: p.x, y: p.y };
+        }
+      }
+
+      for (const id of Object.keys(targetPlayers)) {
+        if (!activeIds.has(id)) {
+          delete targetPlayers[id];
+          delete renderPlayers[id];
+        }
+      }
+
+      onlineText.textContent = `Онлайн: ${snapshot.players.length}`;
+
+      const me = targetPlayers[myId];
+      if (me) {
+        dashStatus.textContent = me.dashReady ? 'Рывок: готов' : 'Рывок: перезарядка';
+      }
+
+      const sorted = [...snapshot.players].sort((a, b) => b.score - a.score).slice(0, 7);
+      lbList.replaceChildren();
+      for (const p of sorted) {
+        const row = document.createElement('div');
+        row.className = 'lb-row';
+
+        const nameWrap = document.createElement('div');
+        nameWrap.className = 'lb-name';
+
+        const dot = document.createElement('span');
+        dot.className = 'dot';
+        dot.style.background = p.color;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = p.name;
+
+        nameWrap.appendChild(dot);
+        nameWrap.appendChild(nameSpan);
+
+        const scoreSpan = document.createElement('span');
+        scoreSpan.textContent = String(p.score);
+
+        row.appendChild(nameWrap);
+        row.appendChild(scoreSpan);
+        lbList.appendChild(row);
+      }
+    });
+
+    function sendInput() {
+      if (joined) socket.emit('input', keys);
+    }
+
+    function setKey(code, pressed) {
+      let changed = false;
+      if (code === 'KeyW' || code === 'ArrowUp') { if (keys.up !== pressed) { keys.up = pressed; changed = true; } }
+      if (code === 'KeyS' || code === 'ArrowDown') { if (keys.down !== pressed) { keys.down = pressed; changed = true; } }
+      if (code === 'KeyA' || code === 'ArrowLeft') { if (keys.left !== pressed) { keys.left = pressed; changed = true; } }
+      if (code === 'KeyD' || code === 'ArrowRight') { if (keys.right !== pressed) { keys.right = pressed; changed = true; } }
+      if (code === 'Space') { if (keys.dash !== pressed) { keys.dash = pressed; changed = true; } }
+      if (changed) sendInput();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!joined) return;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      setKey(e.code, true);
+    });
+
+    window.addEventListener('keyup', (e) => {
+      setKey(e.code, false);
+    });
+
+    window.addEventListener('blur', () => {
+      keys.up = keys.down = keys.left = keys.right = keys.dash = false;
+      sendInput();
+    });
+
+    let lastFrame = performance.now();
+
+    function draw(now) {
+      const dt = Math.min((now - lastFrame) / 1000, 0.05);
+      lastFrame = now;
+
+      const styles = getComputedStyle(document.body);
+      const fieldColor = styles.getPropertyValue('--field').trim();
+      const gridColor = styles.getPropertyValue('--grid').trim();
+      const textColor = styles.getPropertyValue('--text').trim();
+
+      // Фон и сетка
+      ctx.fillStyle = fieldColor;
+      ctx.fillRect(0, 0, mapW, mapH);
+
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
+      const step = 40;
+      ctx.beginPath();
+      for (let x = step; x < mapW; x += step) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, mapH);
+      }
+      for (let y = step; y < mapH; y += step) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(mapW, y);
+      }
+      ctx.stroke();
+
+      // Монеты
+      const pulse = Math.sin(now * 0.006) * 2;
+      for (const c of coins) {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, coinRadius + pulse * 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#facc15';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ca8a04';
+        ctx.stroke();
+      }
+
+      // Кубики (с плавным сглаживанием координат)
+      const lerp = Math.min(1, dt * 18);
+      for (const [id, p] of Object.entries(targetPlayers)) {
+        const rp = renderPlayers[id];
+        rp.x += (p.x - rp.x) * lerp;
+        rp.y += (p.y - rp.y) * lerp;
+
+        ctx.save();
+        if (p.dashing) {
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 18;
+        }
+
+        // Тень и тело кубика
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.roundRect(rp.x, rp.y, cubeSize, cubeSize, 8);
+        ctx.fill();
+
+        // Белая обводка для своего кубика
+        ctx.lineWidth = id === myId ? 3 : 2;
+        ctx.strokeStyle = id === myId ? '#ffffff' : 'rgba(0,0,0,0.35)';
+        ctx.stroke();
+
+        // Глаза кубика
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(rp.x + 10, rp.y + 12, 5, 7);
+        ctx.fillRect(rp.x + cubeSize - 15, rp.y + 12, 5, 7);
+        ctx.restore();
+
+        // Ник над кубиком
+        ctx.font = 'bold 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = textColor;
+        ctx.fillText(p.name, rp.x + cubeSize / 2, rp.y - 8);
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
